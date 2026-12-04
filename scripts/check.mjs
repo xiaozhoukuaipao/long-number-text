@@ -7,12 +7,15 @@ import {
   classifySheetCell,
   minLenFromOver,
   prefixLongCodes,
+  parseCsv,
   processWorkbookCells,
   rowsToCsv,
+  rowsToHtml,
   rowsToMatrix,
   rowsToTsv,
   summarize,
 } from "../logic.js";
+import { centerWorkbookBytes, patchOriginalXlsx, unzip, zipStore } from "../zipCenter.js";
 
 const module = { exports: {} };
 const sandbox = {
@@ -116,6 +119,62 @@ const tsv = buildTable("姓名\t990101200001010001\n李四\t12", {
   layout: "auto",
 });
 assert(tsv.mode === "tsv" && tsv.rows[0][1] === "990101200001010001", "tabbed paste stays in columns");
+assert(rowsToHtml([["姓名", "990101200001010001"]], minLen).includes("text-align:center"), "copied table is centered");
+
+const originalCsv = parseCsv("姓名,身份证号,时长\n张三,990101200001010001,428.5").map((row) => row.map((cell) => cell.trim()));
+const keptCsv = rowsToCsv(originalCsv, minLen);
+assert(keptCsv.startsWith("姓名,身份证号,时长"), "csv keeps the header row");
+assert(keptCsv.includes('"=""990101200001010001"""'), "csv keeps the id column as text");
+assert(keptCsv.includes(",428.5"), "csv keeps the hours column");
+
+const originalBook = XLSX.utils.book_new();
+const originalSheet = {
+  A1: { t: "s", v: "姓名" },
+  B1: { t: "s", v: "身份证号" },
+  A2: { t: "s", v: "张三" },
+  B2: { t: "s", v: "990101200001010001" },
+  C2: { t: "n", v: 428.5 },
+  "!ref": "A1:C2",
+  "!cols": [{ wch: 10 }, { wch: 22 }, { wch: 8 }],
+};
+XLSX.utils.book_append_sheet(originalBook, originalSheet, "志愿名单");
+processWorkbookCells(originalBook, minLen);
+const centered = await centerWorkbookBytes(XLSX.write(originalBook, { type: "array", bookType: "xlsx" }));
+const restored = XLSX.read(centered, { type: "array" });
+const restoredSheet = restored.Sheets["志愿名单"];
+assert(restored.SheetNames[0] === "志愿名单", "uploaded workbook keeps its sheet name");
+assert(restoredSheet.A1.v === "姓名" && restoredSheet.B1.v === "身份证号", "uploaded workbook keeps its header");
+assert(restoredSheet.B2.t === "s" && restoredSheet.B2.v === "990101200001010001", "uploaded id stays exact text");
+assert(restoredSheet.C2.v === 428.5, "uploaded decimals stay in place");
+const packed = await unzip(centered);
+const styles = new TextDecoder().decode(packed.get("xl/styles.xml"));
+const sheetXml = new TextDecoder().decode(packed.get("xl/worksheets/sheet1.xml"));
+assert(styles.includes('horizontal="center"') && styles.includes('vertical="center"'), "xlsx cells are centered");
+assert(sheetXml.includes('width="10') && sheetXml.includes('width="22'), "generated column widths stay");
+
+const originalStyles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><color theme="1"/><name val="宋体"/></font><font><sz val="11"/><color rgb="FFFF0000"/><name val="宋体"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFCCEEFF"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs></styleSheet>`;
+const originalSheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:C2"/><cols><col min="1" max="1" width="18.5" customWidth="1"/><col min="2" max="2" width="26" customWidth="1"/><col min="3" max="3" width="8" customWidth="1"/></cols><sheetData><row r="1"><c r="A1" s="1" t="inlineStr"><is><t>姓名</t></is></c><c r="B1" s="1" t="inlineStr"><is><t>身份证号</t></is></c><c r="C1" s="1" t="inlineStr"><is><t>时长</t></is></c></row><row r="2"><c r="A2" s="1" t="inlineStr"><is><t>张三</t></is></c><c r="B2" s="1"><v>990101200001010001</v></c><c r="C2" s="1"><v>428.5</v></c></row></sheetData></worksheet>`;
+const styledBook = await zipStore(new Map([
+  ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"></Types>`],
+  ["_rels/.rels", `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>`],
+  ["xl/workbook.xml", `<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="志愿名单" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+  ["xl/_rels/workbook.xml.rels", `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`],
+  ["xl/styles.xml", originalStyles],
+  ["xl/worksheets/sheet1.xml", originalSheetXml],
+]));
+const preserved = await patchOriginalXlsx(styledBook, minLen);
+const preservedFiles = await unzip(preserved.bytes);
+const preservedSheet = new TextDecoder().decode(preservedFiles.get("xl/worksheets/sheet1.xml"));
+const preservedStyles = new TextDecoder().decode(preservedFiles.get("xl/styles.xml"));
+assert(preservedSheet.includes('width="18.5"') && preservedSheet.includes('width="26"') && preservedSheet.includes('width="8"'), "original column widths are untouched");
+assert(preservedStyles.includes('rgb="FFFF0000"') && preservedStyles.includes('rgb="FFCCEEFF"') && preservedStyles.includes('name val="宋体"'), "font and fill colors stay");
+assert(preservedStyles.includes('fontId="1"') && preservedStyles.includes('fillId="2"'), "cells keep their original style ids");
+assert(preservedSheet.includes(">990101200001010001<") && preservedSheet.includes('t="inlineStr"'), "long id becomes text without changing digits");
+assert(preservedSheet.includes("<v>428.5</v>"), "decimal cell stays numeric");
+assert(preservedSheet.includes(">姓名<") && preservedSheet.includes(">身份证号<"), "header text stays");
+assert(preserved.report.converted.length === 1, "one long id is converted");
 
 if (failed) {
   console.error(`${failed} failed`);

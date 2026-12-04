@@ -21,8 +21,8 @@
       </div>
       <textarea id="inputText" spellcheck="false" placeholder="把姓名、编号、时长原样粘贴到这里。编号单独占一行，或从表格里复制一整块都可以。"></textarea>
       <div class="controls">
-        <label class="inline">多于 <input id="overDigits" type="number" min="1" max="40" value="10"> 位就按文本处理</label>
-        <label>整理方式
+        <label class="inline">多于 <input id="overDigits" type="number" min="1" max="40" value="10"> 位</label>
+        <label class="inline">整理
           <select id="layout">
             <option value="auto">自动识别</option>
             <option value="records">按固定行数拆成一条</option>
@@ -50,7 +50,7 @@
         <button type="button" id="downloadCsv" disabled>下载 csv</button>
       </div>
       <p id="status" class="status" role="status"></p>
-      <p class="hint">复制时，长编号前面会带一个英文单引号 <code>'</code>。粘贴到单元格后，这个符号用来指定文本，一般不会显示在格子里。下载的 xlsx 则直接存成文本，打开就能看全号。</p>
+      <p class="hint">复制时，长编号前面会带一个英文单引号 <code>'</code>。粘贴到单元格后，这个符号用来指定文本，一般不会显示在格子里。下载的 xlsx 里，编号是文本，并且全部居中。</p>
       <div class="table-wrap">
         <table id="preview"></table>
       </div>
@@ -62,7 +62,7 @@
       <div class="panel-head">
         <h2>处理已有表格</h2>
       </div>
-      <p class="hint">上传 xlsx、xls 或 csv。还没被吃掉精度的长编号会改成文本；时长、分数这种普通数字保持原样。WPS 的 et 文件请先另存为 xlsx。</p>
+      <p class="hint">上传的 xlsx 会保留原来的列宽、字体和单元格颜色，只把长编号改成文本并居中。csv 仍按原来的列和表头导出。旧版 xls 请先另存为 xlsx。</p>
       <div id="dropzone" class="dropzone">
         <input id="fileInput" type="file" accept=".xlsx,.xls,.csv,.txt,.et,.ett">
         <p>把文件拖到这里，或点击选择</p>

@@ -247,16 +247,17 @@ export function rowsToHtml(rows, minLen) {
   const body = rows
     .map((row) => `<tr>${row.map((value) => htmlCell(value, minLen)).join("")}</tr>`)
     .join("");
-  return `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table>${body}</table></body></html>`;
+  return `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table style="text-align:center;">${body}</table></body></html>`;
 }
 
 function htmlCell(value, minLen) {
   const cell = analyzeCell(value, minLen);
   const text = escapeHtml(cell.text);
+  const align = "text-align:center;vertical-align:middle;";
   if (cell.kind === "long" || cell.kind === "damaged") {
-    return `<td style="mso-number-format:'\\@';">${text}</td>`;
+    return `<td align="center" style="${align}mso-number-format:'\\@';">${text}</td>`;
   }
-  return `<td>${text}</td>`;
+  return `<td align="center" style="${align}">${text}</td>`;
 }
 
 export function escapeHtml(value) {

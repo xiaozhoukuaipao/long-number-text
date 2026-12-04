@@ -5,6 +5,7 @@ import {
   escapeHtml,
   minLenFromOver,
   modeLabel,
+  parseCsv,
   prefixLongCodes,
   processWorkbookCells,
   rowsToCsv,
@@ -14,6 +15,7 @@ import {
   splitHeaders,
   summarize,
 } from "./logic.js";
+import { centerWorkbookBytes, isZip, patchOriginalXlsx } from "./zipCenter.js";
 
 const inputText = document.querySelector("#inputText");
 const overDigits = document.querySelector("#overDigits");
@@ -147,6 +149,13 @@ function workbookFromRows(rows, minLen) {
   return book;
 }
 
+const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+async function toCenteredXlsx(book) {
+  const raw = XLSX.write(book, { bookType: "xlsx", type: "array" });
+  return centerWorkbookBytes(raw);
+}
+
 function downloadBlob(data, filename, type) {
   const blob = new Blob([data], { type });
   const link = document.createElement("a");
@@ -180,13 +189,12 @@ async function copyResult() {
   }
 }
 
-function downloadSheet() {
+async function downloadSheet() {
   const view = currentView();
   if (!view.rows.length || !XLSX) return;
-  const book = workbookFromRows(view.rows, view.minLen);
-  const bytes = XLSX.write(book, { bookType: "xlsx", type: "array" });
-  downloadBlob(bytes, "长编号文本.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  status.textContent = "已下载。请直接打开这个 xlsx，编号已经是文本。";
+  const bytes = await toCenteredXlsx(workbookFromRows(view.rows, view.minLen));
+  downloadBlob(bytes, "长编号文本.xlsx", XLSX_TYPE);
+  status.textContent = "已下载。编号是文本，单元格已居中。";
 }
 
 function downloadComma() {
@@ -195,6 +203,18 @@ function downloadComma() {
   const csv = `\uFEFF${rowsToCsv(view.rows, view.minLen)}`;
   downloadBlob(csv, "长编号文本.csv", "text/csv;charset=utf-8");
   status.textContent = "已下载 csv。用 Excel 或 WPS 打开时，长编号会以文本公式显示。";
+}
+
+function sourceRows(text, kind) {
+  if (kind === "csv") return parseCsv(text).map((row) => row.map((cell) => cell.trim()));
+  return text
+    .replace(/^\uFEFF/, "")
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .replace(/\n+$/, "")
+    .split("\n")
+    .map((line) => line.split("\t").map((cell) => cell.trim()))
+    .filter((row) => row.some((cell) => cell !== ""));
 }
 
 function decodeText(buffer) {
@@ -236,29 +256,60 @@ async function handleFile(file) {
   const name = file.name.toLowerCase();
   const minLen = options().minLen;
   try {
-    let book;
+    const base = file.name.replace(/\.(xlsx|xls|csv|txt|et|ett)$/i, "");
     if (name.endsWith(".csv") || name.endsWith(".txt")) {
       const text = decodeText(buffer);
-      const built = buildTable(text, { ...options(), layout: name.endsWith(".csv") ? "csv" : "auto" });
-      book = workbookFromRows(built.rows, minLen);
-      const counts = summarize(built.rows, minLen);
+      const tabular = name.endsWith(".csv") || text.includes("\t");
+      const rows = tabular ? sourceRows(text, name.endsWith(".csv") ? "csv" : "tsv") : null;
+      if (!rows) {
+        const plain = prefixLongCodes(text, minLen);
+        fixedFile = {
+          name: `${base}-文本.txt`,
+          bytes: new TextEncoder().encode(plain),
+          type: "text/plain;charset=utf-8",
+        };
+        reportFile({ converted: [], locked: [], damaged: [] }, file.name);
+        return;
+      }
+      const counts = summarize(rows, minLen);
       reportFile({
         converted: Array.from({ length: counts.longCount }, () => ({})),
         locked: [],
         damaged: counts.damaged.map((item) => ({
-          sheet: "文本",
+          sheet: "原表",
           addr: `第${item.row + 1}行`,
           value: item.value,
         })),
       }, file.name);
-    } else {
-      book = XLSX.read(buffer, { type: "array" });
-      const report = processWorkbookCells(book, minLen);
-      reportFile(report, file.name);
+      if (name.endsWith(".csv")) {
+        fixedFile = {
+          name: `${base}-文本.csv`,
+          bytes: new TextEncoder().encode(`\uFEFF${rowsToCsv(rows, minLen)}`),
+          type: "text/csv;charset=utf-8",
+        };
+      } else {
+        fixedFile = {
+          name: `${base}-文本.txt`,
+          bytes: new TextEncoder().encode(rowsToTsv(rows, minLen)),
+          type: "text/plain;charset=utf-8",
+        };
+      }
+      return;
     }
+    const source = new Uint8Array(buffer);
+    if (!isZip(source)) {
+      fixedFile = null;
+      downloadFixed.hidden = true;
+      fileReport.hidden = false;
+      fileReport.textContent = "这是旧版 xls，列宽、字体和颜色保不住。请在 WPS 或 Excel 里另存为 xlsx 后再拖进来。";
+      return;
+    }
+    const patched = await patchOriginalXlsx(source, minLen);
+    reportFile(patched.report, file.name);
     fixedFile = {
-      name: file.name.replace(/\.(xlsx|xls|csv|txt|et|ett)$/i, "") + "-文本.xlsx",
-      bytes: XLSX.write(book, { bookType: "xlsx", type: "array" }),
+      name: `${base}-文本.xlsx`,
+      bytes: patched.bytes,
+      type: XLSX_TYPE,
     };
   } catch {
     fixedFile = null;
@@ -298,11 +349,7 @@ dropzone.addEventListener("drop", (event) => {
 });
 downloadFixed.addEventListener("click", () => {
   if (!fixedFile) return;
-  downloadBlob(
-    fixedFile.bytes,
-    fixedFile.name,
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  );
+  downloadBlob(fixedFile.bytes, fixedFile.name, fixedFile.type);
 });
 
 render();
