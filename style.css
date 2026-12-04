@@ -1,27 +1,31 @@
 :root {
   color-scheme: light;
-  --bg: #f3efe6;
-  --card: #fffdf8;
-  --ink: #1d1a16;
-  --muted: #5e574c;
-  --line: #e3d9c8;
+  --bg: #7ebfd4;
+  --card: rgba(255, 255, 255, 0.3);
+  --ink: #1a2430;
+  --muted: #31404c;
+  --line: rgba(255, 255, 255, 0.62);
   --green: #0f6e56;
   --green-ink: #084437;
-  --green-soft: #e5f4ee;
+  --green-soft: rgba(229, 244, 238, 0.62);
   --warn: #9a3412;
-  --warn-soft: #fff1e8;
-  --shadow: 0 10px 30px rgba(70, 48, 20, 0.06);
+  --warn-soft: rgba(255, 241, 232, 0.7);
+  --shadow: 0 12px 32px rgba(16, 54, 84, 0.14);
 }
 
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
+  min-height: 100vh;
   font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   color: var(--ink);
-  background:
-    radial-gradient(circle at top left, rgba(15, 110, 86, 0.08), transparent 32%),
-    var(--bg);
+  background-color: var(--bg);
+  background-image: url("assets/bg.jpg");
+  background-size: cover;
+  background-position: right center;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
 }
 
 .top, main, footer {
@@ -30,7 +34,10 @@ body {
   margin-right: auto;
 }
 
-.top { padding: 36px 0 8px; }
+.top {
+  margin-top: 28px;
+  padding: 22px 22px 16px;
+}
 
 .mark {
   margin: 0 0 8px;
@@ -61,13 +68,16 @@ main {
 
 .file-panel { grid-column: 1 / -1; }
 
-.panel {
+.panel, .top, footer {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 18px;
   box-shadow: var(--shadow);
-  padding: 18px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
+
+.panel { padding: 18px; }
 
 .panel-head {
   display: flex;
@@ -82,9 +92,9 @@ h2 { margin: 0; font-size: 18px; }
 
 textarea, input[type="text"], input[type="number"], select {
   width: 100%;
-  border: 1px solid var(--line);
+  border: 1px solid rgba(255, 255, 255, 0.72);
   border-radius: 12px;
-  background: #fff;
+  background: rgba(255, 255, 255, 0.46);
   color: var(--ink);
   font: 14px/1.5 "Cascadia Mono", Consolas, "Sarasa Mono SC", monospace;
   padding: 10px 12px;
@@ -92,7 +102,7 @@ textarea, input[type="text"], input[type="number"], select {
 
 #inputText { min-height: 280px; resize: vertical; }
 
-#plainOut { min-height: 120px; resize: vertical; background: #faf7f1; }
+#plainOut { min-height: 120px; resize: vertical; background: rgba(255, 255, 255, 0.34); }
 
 .controls {
   display: grid;
@@ -129,8 +139,8 @@ input[type="number"] { font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
 }
 
 button {
-  border: 1px solid var(--line);
-  background: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.4);
   color: var(--ink);
   border-radius: 999px;
   padding: 8px 14px;
@@ -167,8 +177,9 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .table-wrap {
   overflow: auto;
   max-height: 320px;
-  border: 1px solid var(--line);
+  border: 1px solid rgba(255, 255, 255, 0.55);
   border-radius: 12px;
+  background: rgba(255, 255, 255, 0.22);
 }
 
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
@@ -182,7 +193,7 @@ th, td {
   max-width: 280px;
 }
 
-th { background: #f6f1e7; position: sticky; top: 0; }
+th { background: rgba(255, 255, 255, 0.48); position: sticky; top: 0; }
 
 td.long, td.damaged {
   font-family: "Cascadia Mono", Consolas, monospace;
@@ -197,12 +208,12 @@ td.damaged { background: var(--warn-soft); color: var(--warn); }
 
 .dropzone {
   position: relative;
-  border: 1.5px dashed #c8bba6;
+  border: 1.5px dashed rgba(255, 255, 255, 0.75);
   border-radius: 14px;
   min-height: 92px;
   display: grid;
   place-items: center;
-  background: #faf7f1;
+  background: rgba(255, 255, 255, 0.22);
 }
 
 .dropzone input {
@@ -220,11 +231,17 @@ td.damaged { background: var(--warn-soft); color: var(--warn); }
 
 #downloadFixed { margin-top: 12px; }
 
-footer { padding: 4px 0 32px; }
+footer {
+  margin-top: 4px;
+  margin-bottom: 28px;
+  padding: 14px 18px;
+}
+
+footer p { margin: 0; }
 
 code {
   font-family: Consolas, monospace;
-  background: #efe7d8;
+  background: rgba(255, 255, 255, 0.45);
   padding: 0 4px;
   border-radius: 4px;
 }
