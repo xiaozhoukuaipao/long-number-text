@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>长编号转文本</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <p class="mark">本地处理 · 不上传</p>
+    <h1>长编号转文本</h1>
+    <p class="lead">身份证和多于 10 位的编号，粘贴进 Excel 或 WPS 后，末尾经常变成 0，或者显示成科学计数法。单元格事后改成「文本」也找不回丢掉的位数。这个页面在写进表格之前，就把这种编号固定成文本。</p>
+  </header>
+
+  <main>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>粘贴原始数据</h2>
+        <button type="button" id="fillSample" class="text-button">填入示例</button>
+      </div>
+      <textarea id="inputText" spellcheck="false" placeholder="把姓名、编号、时长原样粘贴到这里。编号单独占一行，或从表格里复制一整块都可以。"></textarea>
+      <div class="controls">
+        <label class="inline">多于 <input id="overDigits" type="number" min="1" max="40" value="10"> 位就按文本处理</label>
+        <label>整理方式
+          <select id="layout">
+            <option value="auto">自动识别</option>
+            <option value="records">按固定行数拆成一条</option>
+            <option value="tsv">按制表符分列</option>
+            <option value="csv">按逗号分列</option>
+            <option value="column">每行单独一格</option>
+          </select>
+        </label>
+        <label class="inline">每条 <input id="recordSize" type="number" min="2" max="30" value="6"> 行</label>
+      </div>
+      <label class="headers-label">表头（可选）
+        <input id="headers" type="text" placeholder="姓名,编号,次数,时长,说明,状态" spellcheck="false">
+      </label>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>处理结果</h2>
+        <p id="summary" class="summary">还没有数据</p>
+      </div>
+      <div id="warnings" class="warnings" hidden></div>
+      <div class="actions">
+        <button type="button" id="copyTable" class="primary" disabled>复制到表格</button>
+        <button type="button" id="downloadXlsx" disabled>下载 xlsx</button>
+        <button type="button" id="downloadCsv" disabled>下载 csv</button>
+      </div>
+      <p id="status" class="status" role="status"></p>
+      <p class="hint">复制时，长编号前面会带一个英文单引号 <code>'</code>。粘贴到单元格后，这个符号用来指定文本，一般不会显示在格子里。下载的 xlsx 则直接存成文本，打开就能看全号。</p>
+      <div class="table-wrap">
+        <table id="preview"></table>
+      </div>
+      <label class="plain-label" for="plainOut">带英文单引号的原文</label>
+      <textarea id="plainOut" readonly spellcheck="false"></textarea>
+    </section>
+
+    <section class="panel file-panel">
+      <div class="panel-head">
+        <h2>处理已有表格</h2>
+      </div>
+      <p class="hint">上传 xlsx、xls 或 csv。还没被吃掉精度的长编号会改成文本；时长、分数这种普通数字保持原样。WPS 的 et 文件请先另存为 xlsx。</p>
+      <div id="dropzone" class="dropzone">
+        <input id="fileInput" type="file" accept=".xlsx,.xls,.csv,.txt,.et,.ett">
+        <p>把文件拖到这里，或点击选择</p>
+      </div>
+      <div id="fileReport" class="file-report" hidden></div>
+      <button type="button" id="downloadFixed" class="primary" hidden>下载处理后的表格</button>
+    </section>
+  </main>
+
+  <footer>
+    <p>如果文件里已经是科学计数法，或者末尾已经变成 0，原始位数回不来。请用最初抄下来的编号，从上面的粘贴框重新处理。</p>
+  </footer>
+
+  <script src="vendor/xlsx.full.min.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
